@@ -1,6 +1,8 @@
 const FILE='partitario.json',SCOPE='https://www.googleapis.com/auth/drive.appdata',API='https://www.googleapis.com/drive/v3/files';
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-let gid=ls.get('partitario-gid'),token='',until=0,tc=null,busy=false,changes=0,timer,msg='';
+// Incolla qui il client ID Google (fra gli apici): gli utenti vedranno solo il pulsante di accesso.
+const CLIENT_ID='';
+let gid=CLIENT_ID||ls.get('partitario-gid'),token='',until=0,tc=null,busy=false,changes=0,timer,msg='';
 const cfg=()=>JSON.stringify([db.profile,db.tax,db.views,db.cats]);
 let lastCfg=cfg(),lastAll=JSON.stringify(db);
 const connected=()=>token&&Date.now()<until;
@@ -40,7 +42,7 @@ function loadGis(){if(!gid||!navigator.onLine||tc||$('#gis'))return;
  document.head.append(s)}
 function cloudUI(){
  const dirty=ls.get('partitario-dirty'),last=ls.get('partitario-last');
- $('#cloud').innerHTML=`<div class="bar"><input id="gid" placeholder="Client ID Google" aria-label="Client ID Google" value="${esc(gid)}"><button id="go" ${!gid||busy?'disabled':''}>Sincronizza</button></div>
+ $('#cloud').innerHTML=`<div class="bar">${CLIENT_ID?'':`<input id="gid" placeholder="Client ID Google" aria-label="Client ID Google" value="${esc(gid)}">`}<button id="go" ${!gid||busy?'disabled':''}>${connected()?'Sincronizza':'Accedi con Google'}</button></div>
  <p><small>${esc(msg)} ${!navigator.onLine?'Sei offline.':''} ${dirty?'<b>Modifiche da sincronizzare.</b>':''} ${last?'Ultima: '+esc(last):'Mai sincronizzato.'}</small></p>`}
 $('#cloud').addEventListener('change',e=>{if(e.target.id==='gid'){ls.set('partitario-gid',e.target.value.trim());location.reload()}});
 $('#cloud').addEventListener('click',e=>{if(e.target.id!=='go')return;
