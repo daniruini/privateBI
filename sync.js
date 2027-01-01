@@ -1,7 +1,7 @@
 const FILE='partitario.json',SCOPE='https://www.googleapis.com/auth/drive.appdata',API='https://www.googleapis.com/drive/v3/files';
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 // Incolla qui il client ID Google (fra gli apici): gli utenti vedranno solo il pulsante di accesso.
-const CLIENT_ID='';
+const CLIENT_ID='733823509592-cf5dbfpfo3lglm3eccmpgn7gr54u4eba.apps.googleusercontent.com';
 let gid=CLIENT_ID||ls.get('partitario-gid'),token='',until=0,tc=null,busy=false,changes=0,timer,msg='';
 const cfg=()=>JSON.stringify([db.profile,db.tax,db.views,db.cats]);
 let lastCfg=cfg(),lastAll=JSON.stringify(db);
