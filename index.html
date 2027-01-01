@@ -1,0 +1,87 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#18233f"><title>privateBI</title><link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="stile.css"></head><body>
+<nav><strong><img src="logo.png" alt="privateBI"></strong><button data-go="home">Panoramica</button><button data-go="mov">Movimenti</button><button data-go="ana">Analisi</button><button data-go="prv">Previsioni</button><button data-go="bil">Bilancio</button><button data-go="set">Impostazioni</button><button id="new">+ Nuovo movimento</button></nav>
+<main>
+<header><img class="marchio" src="icon-192.png" alt="privateBI"><h1 id="title"></h1><div id="filters"><select id="fw" aria-label="Portafoglio"></select><span class="mese"><button data-m="-1" aria-label="Mese precedente">‹</button><input id="fm" type="month" aria-label="Mese"><button data-m="1" aria-label="Mese successivo">›</button></span></div></header>
+<section data-page="home"><div id="sum"></div><div id="kpi" class="kpi"></div><div id="dash" class="due"></div><div class="due"><div><h2>Dove sono andati i soldi</h2><div id="cat"></div></div><div><h2>I tuoi conti</h2><div id="ws"></div></div></div></section>
+<section data-page="mov"><input id="find" type="search" placeholder="Cerca per categoria, nota o conto" aria-label="Cerca"><div id="list"></div></section>
+<section data-page="ana"><div id="extra"></div><h2>Analisi libera</h2><div id="bi"></div></section>
+<section data-page="prv"><div id="modelli"></div><h2>Dettaglio da ripetizioni e medie</h2><div id="prev"></div></section>
+<section data-page="bil"><div class="tabs"><button data-sub="ric">Riclassificato</button><button data-sub="fisco">Imposte</button></div><div id="ric"></div><div id="fisco"></div></section>
+<section data-page="set">
+<details open><summary>Profilo</summary><div id="prof" class="bar"></div></details>
+<details ><summary>Conti e portafogli</summary><form id="fwn"><input name="n" placeholder="Nome del conto" required><input name="bal" type="number" step="0.01" placeholder="Saldo iniziale €"><button>Aggiungi conto</button></form><p>Per modificare un conto usa la matita nella Panoramica.</p></details>
+<details ><summary>Categorie e voci di bilancio</summary><div id="map"></div><form id="fc"><input name="n" placeholder="Nuova categoria" required><select name="type" aria-label="Tipo"><option value="out">Uscita</option><option value="in">Entrata</option></select><select name="m" aria-label="Voce" required></select><button>Crea categoria</button></form></details>
+<details ><summary>Movimenti ripetuti</summary><div id="recs"></div></details>
+<details ><summary>Importa da Fast Budget</summary><div id="fastb"></div></details>
+<details ><summary>Importa estratto conto</summary><div id="import"></div></details>
+<details ><summary>Google Drive</summary><div id="cloud"></div></details>
+<details ><summary>Backup ed esportazione</summary><div class="bar"><button id="exp">Scarica backup</button><button id="csv">Scarica CSV</button></div><label>Ripristina un backup <input id="imp" type="file" accept=".json"></label></details>
+<p><small>Versione 13 del 30/12/2026</small></p></section>
+</main>
+<dialog id="dlg"><div class="testa"><h2 id="nm">Nuovo movimento</h2><button id="close" type="button">Chiudi</button></div>
+<form id="f">
+<select name="type" aria-label="Tipo"><option value="out">Uscita</option><option value="in">Entrata</option><option value="tr">Giroconto</option></select>
+<input class="importo" name="amt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0,00 €" required aria-label="Importo">
+<label>Categoria<input name="cat" list="cats"></label><datalist id="cats"></datalist><select name="map" aria-label="Voce di bilancio" hidden disabled></select>
+<label>Data<input name="date" type="date" required></label>
+<label>Conto<select name="w"></select></label>
+<label class="solo-tr">Verso il conto<select name="w2"></select></label>
+<label>Nota<input name="note"></label>
+<label>Si ripete<select name="rec"><option value="0">No</option><option value="1">Ogni mese</option><option value="12">Ogni anno</option></select></label>
+<button>Salva movimento</button></form></dialog>
+<script>
+const KEY='partitario-v1',$=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const eur=c=>(c/100).toLocaleString('it-IT',{style:'currency',currency:'EUR',useGrouping:'always'});
+const pad=n=>String(n).padStart(2,'0');
+const d=new Date(),today=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+let db={w:[{id:'main',name:'Conto principale',bal:0}],tx:[],rec:[]};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){alert('Dati salvati illeggibili: ripristina un backup.')}
+const save=()=>{window.onSave?.();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Salvataggio non riuscito: scarica subito un backup.')}};
+const live=a=>a.filter(x=>!x.del);
+function runRec(){for(const r of live(db.rec)){const [y,m,day]=r.date.split('-').map(Number);
+ for(let i=0;;i+=r.every){const t=new Date(y,m-1+i,1),last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
+  const date=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(Math.min(day,last))}`;if(date>today)break;
+  const id=r.id+'-'+date;if(!db.tx.some(x=>x.id===id))db.tx.push({...r,id,date,rid:r.id,up:0})}}save()}
+const delta=(t,w)=>t.type==='tr'?(w==='all'?0:(t.w2===w?t.amt:0)-(t.w===w?t.amt:0)):(w==='all'||t.w===w?(t.type==='in'?t.amt:-t.amt):0);
+function render(){
+ const ws=live(db.w),sel=$('#fw').value||'all',month=$('#fm').value;
+ const opts=ws.map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+ $('#fw').innerHTML='<option value="all">Tutti i conti</option>'+opts;$('#fw').value=sel;
+ for(const n of ['w','w2']){const e=$('#f')[n],v=e.value;e.innerHTML=opts;if(v)e.value=v}
+ const tx=live(db.tx),mine=tx.filter(t=>sel==='all'||t.w===sel||t.w2===sel&&t.type==='tr');
+ const mt=mine.filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
+ const tot=k=>mt.filter(t=>t.type===k).reduce((s,t)=>s+t.amt,0);
+ const bal=w=>w.bal+tx.filter(t=>t.date<=today).reduce((s,t)=>s+delta(t,w.id),0);
+ const saldo=ws.filter(w=>sel==='all'||w.id===sel).reduce((s,w)=>s+bal(w),0);
+ const res=tot('in')-tot('out');
+ $('#sum').innerHTML=`<p>Saldo a oggi<br><span class="big ${saldo<0?'neg':''}">${eur(saldo)}</span></p><div class="row"><span>Entrate del mese</span><b>${eur(tot('in'))}</b></div><div class="row"><span>Uscite del mese</span><b>${eur(tot('out'))}</b></div><div class="row"><span>Risultato del mese</span><b class="${res<0?'neg':''}">${eur(res)}</b></div>`;
+ const c={};mt.filter(t=>t.type==='out').forEach(t=>c[t.cat||'Senza categoria']=(c[t.cat||'Senza categoria']||0)+t.amt);
+ const max=Math.max(...Object.values(c),1);
+ $('#cat').innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><span>${esc(k)}</span><b>${eur(v)}</b></div><meter max="${max}" value="${v}"></meter>`).join('')||'<p>Nessuna uscita in questo mese.</p>';
+ $('#cats').innerHTML=[...new Set(tx.map(t=>t.cat).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
+ const name=id=>esc(db.w.find(w=>w.id===id)?.name);
+ $('#list').innerHTML=mt.map(t=>`<div class="row"><span>${t.date.slice(8)} · ${esc(t.cat||t.note||'Movimento')}<br><small>${name(t.w)}${t.type==='tr'?' → '+name(t.w2):''} ${esc(t.note)}</small></span><span class="${t.type==='out'?'neg':''}">${t.type==='out'?'−':t.type==='in'?'+':'⇄ '}${eur(t.amt)}<button data-edit="${esc(t.id)}" aria-label="Modifica">✎</button><button data-t="tx" data-id="${esc(t.id)}" aria-label="Elimina">✕</button></span></div>`).join('')||'<p>Ancora nulla: aggiungi il primo movimento qui sopra.</p>';
+ $('#ws').innerHTML=ws.map(w=>`<div class="row"><span>${esc(w.name)}</span><span><b>${eur(bal(w))}</b><button data-ew="${esc(w.id)}" aria-label="Modifica conto">✎</button></span></div>`).join('');
+ $('#recs').innerHTML=live(db.rec).map(r=>`<div class="row"><span>${esc(r.cat||r.note||'Ripetizione')} ${eur(r.amt)} ogni ${r.every===1?'mese':'anno'}</span><button data-t="rec" data-id="${esc(r.id)}">Interrompi</button></div>`).join('')||'<p>Nessuna.</p>';
+ typeof window.bi==='function'&&bi();typeof window.ric==='function'&&ric();typeof window.fore==='function'&&fore();typeof window.grafici==='function'&&grafici();
+}
+$('#f').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));
+ if(v.type==='tr'&&v.w===v.w2)return alert('Per un giroconto scegli due conti diversi.');
+ const x={id:uid(),type:v.type,amt:Math.round(v.amt*100),date:v.date,cat:v.cat.trim(),w:v.w,w2:v.w2,note:v.note,up:Date.now()};
+ if(editId){Object.assign(db.tx.find(t=>t.id===editId),x,{id:editId});stopEdit();save()}else if(+v.rec){db.rec.push({...x,every:+v.rec});runRec()}else{db.tx.push(x);save()}
+ $('#fm').value=v.date.slice(0,7);e.target.amt.value=e.target.note.value='';render()};
+$('#fwn').onsubmit=e=>{e.preventDefault();const f=e.target;db.w.push({id:uid(),name:f.n.value,bal:Math.round((+f.bal.value||0)*100),up:Date.now()});save();f.reset();render()};
+document.onclick=e=>{const b=e.target.closest('[data-id]');if(!b||!confirm('Confermi?'))return;const x=db[b.dataset.t].find(x=>x.id===b.dataset.id);x.del=true;x.up=Date.now();save();render()};
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$('#exp').onclick=()=>dl(`privateBI-${today}.json`,JSON.stringify(db),'application/json');
+$('#csv').onclick=()=>{const q=s=>{s=String(s??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ dl('movimenti.csv','\ufeffData;Tipo;Importo;Categoria;Conto;Nota\n'+live(db.tx).map(t=>[t.date,{in:'Entrata',out:'Uscita',tr:'Giroconto'}[t.type],q((t.amt/100).toFixed(2).replace('.',',')),q(t.cat),q(db.w.find(w=>w.id===t.w)?.name),q(t.note)].join(';')).join('\n'),'text/csv')};
+$('#imp').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());if(![n.w,n.tx,n.rec].every(Array.isArray))throw 0;if(confirm('Sostituire tutti i dati attuali?')){db=n;save();runRec();render()}}catch(x){alert('File non valido: scegli un backup di privateBI.')}e.target.value=''};
+$('#fw').onchange=$('#fm').onchange=render;
+$('#fm').value=today.slice(0,7);$('#f').date.value=today;runRec();render();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script><script src="bi.js"></script><script src="ric.js"></script><script src="fore.js"></script><script src="sync.js"></script><script src="imp.js"></script><script src="grafici.js"></script><script src="fb.js"></script><script src="ui.js"></script></body></html>
